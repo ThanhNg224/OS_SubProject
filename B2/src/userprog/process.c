@@ -14,6 +14,7 @@
 #include "threads/flags.h"
 #include "threads/init.h"
 #include "threads/interrupt.h"
+#include "threads/malloc.h"
 #include "threads/palloc.h"
 #include "threads/thread.h"
 #include "threads/vaddr.h"
@@ -21,74 +22,74 @@
 static thread_func start_process NO_RETURN;
 static bool load (const char *cmdline, void (**eip) (void), void **esp);
 
-void parse_filename(char *src, char *dest) {
-  int i;
-  strlcpy(dest, src, strlen(src) + 1);
-  for (i=0; dest[i]!='\0' && dest[i] != ' '; i++);
-  dest[i] = '\0';
+/* The command is limited to 255 bytes plus its terminator so its two
+   temporary copies fit in the Pintos kernel stack. */
+#define COMMAND_CAPACITY 256
+
+static void
+parse_filename (const char *src, char dest[COMMAND_CAPACITY])
+{
+  size_t len = 0;
+
+  while (*src == ' ')
+    src++;
+  while (src[len] != '\0' && src[len] != ' ' && len < COMMAND_CAPACITY - 1)
+    len++;
+  memcpy (dest, src, len);
+  dest[len] = '\0';
 }
 
-void construct_esp(char *file_name, void **esp) {
+static bool
+construct_esp (const char *file_name, void **esp)
+{
+  char stored_file_name[COMMAND_CAPACITY];
+  char *token, *last;
+  char **argv;
+  int argc = 0, i;
+  size_t len, total_len = 0;
 
-  char ** argv;
-  int argc;
-  int total_len;
-  char stored_file_name[256];
-  char *token;
-  char *last;
-  int i;
-  int len;
-  
-  strlcpy(stored_file_name, file_name, strlen(file_name) + 1);
-  token = strtok_r(stored_file_name, " ", &last);
-  argc = 0;
-  /* calculate argc */
-  while (token != NULL) {
-    argc += 1;
-    token = strtok_r(NULL, " ", &last);
-  }
-  argv = (char **)malloc(sizeof(char *) * argc);
-  /* store argv */
-  strlcpy(stored_file_name, file_name, strlen(file_name) + 1);
-  for (i = 0, token = strtok_r(stored_file_name, " ", &last); i < argc; i++, token = strtok_r(NULL, " ", &last)) {
-    len = strlen(token);
+  strlcpy (stored_file_name, file_name, sizeof stored_file_name);
+  for (token = strtok_r (stored_file_name, " ", &last); token != NULL;
+       token = strtok_r (NULL, " ", &last))
+    argc++;
+  if (argc == 0)
+    return false;
+
+  argv = malloc (sizeof *argv * argc);
+  if (argv == NULL)
+    return false;
+
+  strlcpy (stored_file_name, file_name, sizeof stored_file_name);
+  for (i = 0, token = strtok_r (stored_file_name, " ", &last); i < argc;
+       i++, token = strtok_r (NULL, " ", &last))
     argv[i] = token;
 
-  }
+  /* Copy strings into the user page, then write 32-bit ABI slots. */
+  for (i = argc - 1; i >= 0; i--)
+    {
+      len = strlen (argv[i]) + 1;
+      *esp -= len;
+      total_len += len;
+      memcpy (*esp, argv[i], len);
+      argv[i] = *esp;
+    }
+  *esp -= (4 - total_len % 4) % 4;
+  *esp -= 4;
+  *(uint32_t *) *esp = 0;
+  for (i = argc - 1; i >= 0; i--)
+    {
+      *esp -= 4;
+      *(uint32_t *) *esp = (uint32_t) (uintptr_t) argv[i];
+    }
+  *esp -= 4;
+  *(uint32_t *) *esp = (uint32_t) (uintptr_t) (*esp + 4);
+  *esp -= 4;
+  *(uint32_t *) *esp = argc;
+  *esp -= 4;
+  *(uint32_t *) *esp = 0;
 
-  /* push argv[argc-1] ~ argv[0] */
-  total_len = 0;
-  for (i = argc - 1; 0 <= i; i --) {
-    len = strlen(argv[i]);
-    *esp -= len + 1;
-    total_len += len + 1;
-    strlcpy(*esp, argv[i], len + 1);
-    argv[i] = *esp;
-  }
-  /* push word align */
-  *esp -= total_len % 4 != 0 ? 4 - (total_len % 4) : 0;
-  /* push NULL */
-  *esp -= 4;
-  **(uint32_t **)esp = 0;
-  /* push address of argv[argc-1] ~ argv[0] */
-  for (i = argc - 1; 0 <= i; i--) {
-    *esp -= 4;
-    **(uint32_t **)esp = argv[i];
-  }
-  /* push address of argv */
-  *esp -= 4;
-  **(uint32_t **)esp = *esp + 4;
-
-  /* push argc */
-  *esp -= 4;
-  **(uint32_t **)esp = argc;
-  
-  /* push return address */
-  *esp -= 4;
-  **(uint32_t **)esp = 0;
-
-  //hex_dump(0, *esp, 1000, 1);
-  free(argv);
+  free (argv);
+  return true;
 }
 /* Starts a new thread running a user program loaded from
    FILENAME.  The new thread may be scheduled (and may even exit)
@@ -98,10 +99,14 @@ tid_t
 process_execute (const char *file_name) 
 {
   char *fn_copy;
-  char cmd_name[256];
-  struct list_elem* e;
-  struct thread* t;
+  char cmd_name[COMMAND_CAPACITY];
   tid_t tid;
+
+  if (strlen (file_name) >= COMMAND_CAPACITY)
+    return TID_ERROR;
+  parse_filename (file_name, cmd_name);
+  if (cmd_name[0] == 0)
+    return TID_ERROR;
 
   /* Make a copy of FILE_NAME.
      Otherwise there's a race between the caller and load(). */
@@ -110,7 +115,6 @@ process_execute (const char *file_name)
     return TID_ERROR;
   strlcpy (fn_copy, file_name, PGSIZE);
 
-  parse_filename(file_name, cmd_name);
   /* Create a new thread to execute FILE_NAME. */
   tid = thread_create (cmd_name, PRI_DEFAULT, start_process, fn_copy);
   if (tid == TID_ERROR)
@@ -127,17 +131,16 @@ start_process (void *file_name_)
   char *file_name = file_name_;
   struct intr_frame if_;
   bool success;
-  char cmd_name[256]; // 4KB
-  parse_filename(file_name, cmd_name);
+  char cmd_name[COMMAND_CAPACITY];
+  parse_filename (file_name, cmd_name);
   /* Initialize interrupt frame and load executable. */
   memset (&if_, 0, sizeof if_);
   if_.gs = if_.fs = if_.es = if_.ds = if_.ss = SEL_UDSEG;
   if_.cs = SEL_UCSEG;
   if_.eflags = FLAG_IF | FLAG_MBS;
   success = load (cmd_name, &if_.eip, &if_.esp);
-  if (success) {
-    construct_esp(file_name, &if_.esp);
-  }
+  if (success)
+    success = construct_esp (file_name, &if_.esp);
   /* If load failed, quit. */
   palloc_free_page (file_name);
   if (!success)

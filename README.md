@@ -1,7 +1,28 @@
-# OS_SubProject - Nguyen_Phuc_Thanh - 20213587 - Hust
-Operating System module SubProject
-- Assignment 1: Threads( Advanced Scheduler)
-- Assignment 2: User programs(Argument passing)
+# Pintos operating-systems coursework
+
+Two independent HUST assignment snapshots:
+
+- `B1`: threads and scheduler exercises.
+- `B2`: user-program argument passing. Other Pintos assignments, including
+  complete process waiting and system-call semantics, are not implemented in this snapshot.
+
+## Build from a fresh snapshot
+
+Use x86-64 Linux with GNU Make, GCC and binutils with i386 support, plus Perl and
+Python 3.12+ (standard library only). Check both assignment kernels from the repo root:
+
+```sh
+python3 scripts/check-builds.py
+```
+
+The check exports the current Git commit to a temporary directory, cleans both
+assignment build directories there, compiles both kernels, checks the 32-bit ELF
+headers and boot-sector signatures, then removes the temporary directory. Local
+uncommitted edits are not included. It does not boot Pintos or claim a full
+assignment test pass. QEMU or Bochs is required to run the Pintos test binaries;
+see `B1/doc/installation.texi` and `B2/doc/userprog.texi`.
+
+## License notices
 
 Pintos, including its documentation, is subject to the following
 license:

@@ -1,6 +1,10 @@
 #include "userprog/syscall.h"
 #include <stdio.h>
 #include <syscall-nr.h>
+#include "devices/shutdown.h"
+#include "filesys/file.h"
+#include "filesys/filesys.h"
+#include "userprog/process.h"
 #include "threads/interrupt.h"
 #include "threads/thread.h"
 #include "threads/vaddr.h"
@@ -215,6 +219,6 @@ void close (int fd) {
   }
   fp = thread_current()->fd[fd];
   thread_current()->fd[fd] = NULL;
-  return file_close(fp);
+  file_close(fp);
 }
 //done userprog basic system call
