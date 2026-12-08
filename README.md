@@ -1,26 +1,25 @@
-# Pintos operating-systems coursework
+# Pintos Operating Systems Coursework
 
-Two independent HUST assignment snapshots:
+Two independent HUST coursework snapshots built on Pintos, an educational 32-bit x86 operating system. Each assignment keeps its own source tree and test fixtures.
 
-- `B1`: threads and scheduler exercises.
-- `B2`: user-program argument passing. Other Pintos assignments, including
-  complete process waiting and system-call semantics, are not implemented in this snapshot.
+| Snapshot | Focus | Entry point |
+| --- | --- | --- |
+| B1 | Kernel threads and scheduling. The source tree includes timer, priority and MLFQS test cases. | [Threads source](B1/src/threads/Makefile) |
+| B2 | Passing command-line arguments from process startup to a user program. The snapshot does not implement the full process waiting or system-call semantics. | [Process startup](B2/src/userprog/process.c) |
 
-## Build from a fresh snapshot
+## Build both kernels
 
-Use x86-64 Linux with GNU Make, GCC and binutils with i386 support, plus Perl and
-Python 3.12+ (standard library only). Check both assignment kernels from the repo root:
+Use x86-64 Linux with Git, GNU Make, GCC and binutils with i386 support, Perl, and Python 3.12 or newer (standard library only). From the repository root:
 
 ```sh
 python3 scripts/check-builds.py
 ```
 
-The check exports the current Git commit to a temporary directory, cleans both
-assignment build directories there, compiles both kernels, checks the 32-bit ELF
-headers and boot-sector signatures, then removes the temporary directory. Local
-uncommitted edits are not included. It does not boot Pintos or claim a full
-assignment test pass. QEMU or Bochs is required to run the Pintos test binaries;
-see `B1/doc/installation.texi` and `B2/doc/userprog.texi`.
+The [build check](scripts/check-builds.py) exports the current commit, including neither local edits nor generated worktree files, into a temporary directory. It cleans and builds B1 threads and B2 user programs, checks the i386 ELF headers and boot-sector signatures, and removes the temporary tree. [GitHub Actions](.github/workflows/build.yml) runs the same command.
+
+## Emulator testing
+
+The build check does not boot Pintos or run its guest tests. For interactive testing, use QEMU or Bochs following the original [Pintos installation guide](B1/doc/installation.texi) and [user-program notes](B2/doc/userprog.texi). Treat compiled tests as build evidence, not a full assignment pass.
 
 ## License notices
 
