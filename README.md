@@ -12,10 +12,11 @@ Two independent HUST coursework snapshots built on Pintos, an educational 32-bit
 Use x86-64 Linux with Git, GNU Make, GCC and binutils with i386 support, Perl, and Python 3.12 or newer (standard library only). From the repository root:
 
 ```sh
+python3 -m unittest discover -s scripts
 python3 scripts/check-builds.py
 ```
 
-The [build check](scripts/check-builds.py) exports the current commit, including neither local edits nor generated worktree files, into a temporary directory. It cleans and builds B1 threads and B2 user programs, checks the i386 ELF headers and boot-sector signatures, and removes the temporary tree. [GitHub Actions](.github/workflows/build.yml) runs the same command.
+The [build check](scripts/check-builds.py) exports the current commit, including neither local edits nor generated worktree files, into a temporary directory. It verifies that cleaning removed previous artifacts, rebuilds B1 threads and B2 user programs, checks i386 ELF and program-header integrity plus boot-sector signatures, and removes the temporary tree. Host-side unit tests exercise stale or malformed output without booting a guest. [GitHub Actions](.github/workflows/build.yml) runs the same command.
 
 ## Emulator testing
 
